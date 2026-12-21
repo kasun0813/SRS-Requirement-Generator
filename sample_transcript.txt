@@ -1,0 +1,5 @@
+Client: So we run 3 gyms in Colombo. Right now members pay cash and we write it in a book lol.
+Dev: What do you want the system to do?
+Client: Members should be able to see their plan and pay online. Trainers need to see their schedule. Oh and I as the owner want reports, like monthly income. Maybe an app later? Not sure. Also something like what FitTrack has, the QR check-in thing.
+Dev: Any deadline?
+Client: Before April ideally.
