@@ -2,6 +2,9 @@ import type { Answer, Project, ProjectSummary } from "./types";
  
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
  
+// An error the backend explained, so its message is safe to show to the user
+export class ApiError extends Error {}
+ 
 async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
     method,
@@ -10,6 +13,8 @@ async function request<T>(path: string, method = "GET", body?: unknown): Promise
     cache: "no-store",
   });
   if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    if (typeof data?.detail === "string") throw new ApiError(data.detail);
     throw new Error(`Request failed with status ${res.status}`);
   }
   return res.json();
@@ -40,6 +45,9 @@ export const approveSrs = (id: string) =>
 export const generateDesign = (id: string, instructions: string) =>
   request<Project>(`/projects/${id}/design`, "POST", { instructions });
  
+export const saveRepo = (id: string, repo: string) =>
+  request<Project>(`/projects/${id}/repo`, "PUT", { repo });
+ 
 export const createIssues = (id: string) =>
-  request<{ created: number; urls: string[] }>(`/projects/${id}/create-issues`, "POST");
+  request<Project>(`/projects/${id}/create-issues`, "POST");
  

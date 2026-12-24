@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import MarkdownView from "@/components/MarkdownView";
 import {
+  ApiError,
   analyzeProject,
   approveSrs,
   createIssues,
@@ -12,6 +13,7 @@ import {
   generateSrs,
   getProject,
   reviseSrs,
+  saveRepo,
   saveSrs,
 } from "@/lib/api";
 import type { Project } from "@/lib/types";
@@ -23,7 +25,7 @@ export default function ProjectPage() {
   const { id } = useParams<{ id: string }>();
   const [project, setProject] = useState<Project | null>(null);
   const [answers, setAnswers] = useState<Record<number, string>>({});
-  const [issueUrls, setIssueUrls] = useState<string[]>([]);
+  const [repoInput, setRepoInput] = useState<string | null>(null); // null = not changed
   const [draft, setDraft] = useState<string | null>(null); // null = not editing
   const [instructions, setInstructions] = useState("");
   const [designNotes, setDesignNotes] = useState("");
@@ -42,8 +44,12 @@ export default function ProjectPage() {
     setError("");
     try {
       await action();
-    } catch {
-      setError("Something went wrong. Check the backend terminal and try again.");
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Something went wrong. Check the backend terminal and try again.",
+      );
     } finally {
       setBusy("");
     }
@@ -93,12 +99,23 @@ export default function ProjectPage() {
     });
   }
  
+  function handleSaveRepo(repo: string) {
+    run("Checking the repo on GitHub...", async () => {
+      setProject(await saveRepo(id, repo));
+      setRepoInput(null);
+    });
+  }
+ 
   function handleCreateIssues() {
-    if (!window.confirm("Create real GitHub issues from this SRS?")) return;
-    run("Creating GitHub issues...", async () => {
-      const result = await createIssues(id);
-      setIssueUrls(result.urls);
-      setProject(await getProject(id));
+    if (!window.confirm(`Create real GitHub issues in ${project?.github_repo}?`)) return;
+    run("Writing and creating GitHub issues. This can take a few minutes...", async () => {
+      try {
+        setProject(await createIssues(id));
+      } catch (err) {
+        // Some issues may exist already, so show them before the error
+        setProject(await getProject(id));
+        throw err;
+      }
     });
   }
  
@@ -197,14 +214,72 @@ export default function ProjectPage() {
         </section>
       )}
  
+      {["design_ready", "issues_created"].includes(project.status) && (
+        <section className="space-y-4 rounded-lg border border-gray-300 p-4">
+          <h2 className="text-xl font-semibold">GitHub issues</h2>
+ 
+          {project.issues.length === 0 && project.status === "design_ready" && (
+            <div className="space-y-3">
+              <label className="block font-medium">
+                GitHub repo for this project
+                <input
+                  value={repoInput ?? project.github_repo ?? ""}
+                  onChange={(e) => setRepoInput(e.target.value)}
+                  placeholder="owner/repo-name or the GitHub link"
+                  className="mt-2 w-full rounded-lg border border-gray-300 bg-transparent p-2 font-normal"
+                />
+              </label>
+              <button
+                onClick={() => handleSaveRepo(repoInput ?? "")}
+                disabled={busy !== "" || !repoInput?.trim()}
+                className={buttonClass}
+              >
+                Save repo
+              </button>
+            </div>
+          )}
+ 
+          {project.github_repo && project.status === "design_ready" && (
+            <div className="space-y-3">
+              <p>
+                Issues will be created in <strong>{project.github_repo}</strong>
+              </p>
+              <button
+                onClick={handleCreateIssues}
+                disabled={busy !== "" || repoInput !== null}
+                className={buttonClass}
+              >
+                {project.issues.length > 0 ? "Create remaining issues" : "Create GitHub Issues"}
+              </button>
+            </div>
+          )}
+ 
+          {project.issues.length > 0 && (
+            <ul className="list-disc space-y-1 pl-5">
+              {project.issues.map((issue) => (
+                <li key={issue.id}>
+                  <a
+                    href={issue.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-blue-600 hover:underline"
+                  >
+                    {issue.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+ 
+          {project.status === "issues_created" && project.issues.length === 0 && (
+            <p className="text-gray-500">The issues were created before links were saved here.</p>
+          )}
+        </section>
+      )}
+ 
       {project.design && (
         <section className="space-y-4">
           <h2 className="text-xl font-semibold">Design and architecture</h2>
-          {project.status === "design_ready" && (
-            <button onClick={handleCreateIssues} disabled={busy !== ""} className={buttonClass}>
-              Create GitHub Issues
-            </button>
-          )}
           <MarkdownView text={project.design} fileName={`${project.name} - Design`} />
         </section>
       )}
@@ -247,18 +322,6 @@ export default function ProjectPage() {
                 Update with AI
               </button>
             </div>
-          )}
- 
-          {issueUrls.length > 0 && (
-            <ul className="list-disc pl-5">
-              {issueUrls.map((url) => (
-                <li key={url}>
-                  <a href={url} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline">
-                    {url}
-                  </a>
-                </li>
-              ))}
-            </ul>
           )}
  
           {draft === null ? (
