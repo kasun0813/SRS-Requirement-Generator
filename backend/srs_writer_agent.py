@@ -18,6 +18,12 @@ Rules:
 - Each FR must describe exactly ONE capability. Split anything with "and".
 - Never use vague words (fast, secure, intuitive) without a number or standard.
 - Every integration mentioned anywhere must be listed in External Integrations.
+- Write the project type and the success measure in the introduction.
+- Turn every quality need into a measurable NFR with a number, such as speed, security, downtime, languages, SEO, offline use and data privacy.
+- Write budget, deadline, team skills, hosting and existing systems as constraints.
+- Say who updates the content and who maintains the system after launch.
+- Never promise results the team cannot control, such as a search ranking or sales. Write what can be built and measured instead.
+- If the client has not answered something important, list it as an open question. Do not guess.
 """
 
 def write_srs(requirements: dict, feedback: list | None = None) -> str:

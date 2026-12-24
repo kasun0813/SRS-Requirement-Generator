@@ -24,4 +24,5 @@ export type Project = ProjectSummary & {
   questions: Question[] | null;
   answers: Answer[] | null;
   srs: string | null;
+  design: string | null;
 };

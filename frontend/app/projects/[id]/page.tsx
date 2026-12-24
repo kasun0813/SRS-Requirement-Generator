@@ -3,9 +3,17 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import { analyzeProject, createIssues, generateSrs, getProject } from "@/lib/api";
+import MarkdownView from "@/components/MarkdownView";
+import {
+  analyzeProject,
+  approveSrs,
+  createIssues,
+  generateDesign,
+  generateSrs,
+  getProject,
+  reviseSrs,
+  saveSrs,
+} from "@/lib/api";
 import type { Project } from "@/lib/types";
  
 const buttonClass =
@@ -16,6 +24,9 @@ export default function ProjectPage() {
   const [project, setProject] = useState<Project | null>(null);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [issueUrls, setIssueUrls] = useState<string[]>([]);
+  const [draft, setDraft] = useState<string | null>(null); // null = not editing
+  const [instructions, setInstructions] = useState("");
+  const [designNotes, setDesignNotes] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
  
@@ -54,6 +65,34 @@ export default function ProjectPage() {
     });
   }
  
+  function handleSave(text: string) {
+    run("Saving...", async () => {
+      setProject(await saveSrs(id, text));
+      setDraft(null);
+    });
+  }
+ 
+  function handleRevise() {
+    run("Updating the SRS with your changes...", async () => {
+      setProject(await reviseSrs(id, instructions));
+      setInstructions("");
+    });
+  }
+ 
+  function handleApprove() {
+    if (!window.confirm("Approve this SRS? You cannot edit it after this.")) return;
+    run("Approving...", async () => {
+      setProject(await approveSrs(id));
+    });
+  }
+ 
+  function handleDesign() {
+    run("Designing the system. This can take a few minutes...", async () => {
+      setProject(await generateDesign(id, designNotes));
+      setDesignNotes("");
+    });
+  }
+ 
   function handleCreateIssues() {
     if (!window.confirm("Create real GitHub issues from this SRS?")) return;
     run("Creating GitHub issues...", async () => {
@@ -61,16 +100,6 @@ export default function ProjectPage() {
       setIssueUrls(result.urls);
       setProject(await getProject(id));
     });
-  }
- 
-  function handleDownload() {
-    if (!project?.srs) return;
-    const url = URL.createObjectURL(new Blob([project.srs], { type: "text/markdown" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${project.name}-SRS.md`;
-    link.click();
-    URL.revokeObjectURL(url);
   }
  
   if (!project) {
@@ -146,18 +175,79 @@ export default function ProjectPage() {
         </section>
       )}
  
+      {["approved", "design_ready"].includes(project.status) && (
+        <section className="space-y-3 rounded-lg border border-gray-300 p-4">
+          <label className="block font-medium">
+            {project.design ? "Change the design" : "Preferences for the design (optional)"}
+            <textarea
+              rows={3}
+              value={designNotes}
+              onChange={(e) => setDesignNotes(e.target.value)}
+              placeholder="Example: The team knows React and Node.js. Keep hosting costs low"
+              className="mt-2 w-full rounded-lg border border-gray-300 bg-transparent p-2 font-normal"
+            />
+          </label>
+          <button
+            onClick={handleDesign}
+            disabled={busy !== "" || (project.design !== null && !designNotes.trim())}
+            className={buttonClass}
+          >
+            {project.design ? "Update Design" : "Generate Design"}
+          </button>
+        </section>
+      )}
+ 
+      {project.design && (
+        <section className="space-y-4">
+          <h2 className="text-xl font-semibold">Design and architecture</h2>
+          {project.status === "design_ready" && (
+            <button onClick={handleCreateIssues} disabled={busy !== ""} className={buttonClass}>
+              Create GitHub Issues
+            </button>
+          )}
+          <MarkdownView text={project.design} fileName={`${project.name} - Design`} />
+        </section>
+      )}
+ 
       {project.srs && (
         <section className="space-y-4">
-          <div className="flex gap-3">
-            <button onClick={handleDownload} className={buttonClass}>
-              Download SRS
-            </button>
-            {project.status === "srs_ready" && (
-              <button onClick={handleCreateIssues} disabled={busy !== ""} className={buttonClass}>
-                Create GitHub Issues
+          <h2 className="text-xl font-semibold">Requirements (SRS)</h2>
+          {project.status === "srs_ready" && draft === null && (
+            <div className="flex flex-wrap gap-3">
+              <button
+                onClick={() => setDraft(project.srs)}
+                disabled={busy !== ""}
+                className={buttonClass}
+              >
+                Edit SRS
               </button>
-            )}
-          </div>
+              <button onClick={handleApprove} disabled={busy !== ""} className={buttonClass}>
+                Approve SRS
+              </button>
+            </div>
+          )}
+ 
+          {project.status === "srs_ready" && draft === null && (
+            <div className="space-y-3 rounded-lg border border-gray-300 p-4">
+              <label className="block font-medium">
+                Something wrong or missing? Describe the change
+                <textarea
+                  rows={3}
+                  value={instructions}
+                  onChange={(e) => setInstructions(e.target.value)}
+                  placeholder="Example: Add a requirement for the owner to create trainer schedules"
+                  className="mt-2 w-full rounded-lg border border-gray-300 bg-transparent p-2 font-normal"
+                />
+              </label>
+              <button
+                onClick={handleRevise}
+                disabled={busy !== "" || !instructions.trim()}
+                className={buttonClass}
+              >
+                Update with AI
+              </button>
+            </div>
+          )}
  
           {issueUrls.length > 0 && (
             <ul className="list-disc pl-5">
@@ -171,9 +261,35 @@ export default function ProjectPage() {
             </ul>
           )}
  
-          <article className="prose max-w-none rounded-lg border border-gray-300 p-6 dark:prose-invert">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{project.srs}</ReactMarkdown>
-          </article>
+          {draft === null ? (
+            <MarkdownView text={project.srs} fileName={`${project.name} - SRS`} />
+          ) : (
+            <div className="space-y-3">
+              <textarea
+                aria-label="SRS text"
+                rows={30}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                className="w-full rounded-lg border border-gray-300 bg-transparent p-4 font-mono text-sm"
+              />
+              <div className="flex gap-3">
+                <button
+                  onClick={() => handleSave(draft)}
+                  disabled={busy !== "" || !draft.trim()}
+                  className={buttonClass}
+                >
+                  Save
+                </button>
+                <button
+                  onClick={() => setDraft(null)}
+                  disabled={busy !== ""}
+                  className="rounded-lg border border-gray-300 px-4 py-2 hover:border-blue-500"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
         </section>
       )}
     </main>

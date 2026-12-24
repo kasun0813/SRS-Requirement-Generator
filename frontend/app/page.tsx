@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { listProjects } from "@/lib/api";
-
+ 
 export default async function Dashboard() {
   const projects = await listProjects();
-
+ 
   return (
     <main className="mx-auto w-full max-w-4xl p-8">
       <div className="mb-8 flex items-center justify-between">
@@ -15,9 +15,9 @@ export default async function Dashboard() {
           + New Project
         </Link>
       </div>
-
+ 
       {projects.length === 0 && <p className="text-gray-500">No projects yet.</p>}
-
+ 
       <ul className="space-y-3">
         {projects.map((project) => (
           <li key={project.id}>
@@ -42,3 +42,4 @@ export default async function Dashboard() {
     </main>
   );
 }
+ 
