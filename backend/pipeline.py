@@ -3,6 +3,7 @@ from extractor_agent import extract
 from clarifier_agent import clarify
 from srs_writer_agent import write_srs
 from reviewer_agent import review 
+from competitor_agent import analyze
 
 # 1. Transcript eka kiyawanna
 with open("sample_transcript.txt", encoding="utf-8") as f:
@@ -10,7 +11,13 @@ with open("sample_transcript.txt", encoding="utf-8") as f:
 
 # 2. Extract + clarify
 reqs = extract(transcript)
-questions = clarify({"transcript": transcript, "requirements": reqs})["questions"]
+with open("competitors.txt", encoding="utf-8") as f:
+    comp = analyze(reqs, f.read())
+print("\n🏆 Gaps vs competitors:")
+for g in comp["must_have_gaps"]:
+    print(f"   - {g['feature']} ({g['seen_in']})")
+questions = clarify({"transcript": transcript, "requirements": reqs,
+                     "competitor_gaps": comp["must_have_gaps"]})["questions"]
 
 # 3. Questions ahala answers ganna
 answers = []
@@ -19,6 +26,8 @@ for i, q in enumerate(questions, 1):
     for n, a in enumerate(q["suggested_answers"], 1):
         print(f"   {n}) {a}")
     reply = input("Answer (number or type your own): ").strip()
+    if not reply:
+        reply = "Not decided yet"
     if reply.isdigit() and 1 <= int(reply) <= len(q["suggested_answers"]):
         reply = q["suggested_answers"][int(reply) - 1]
     answers.append(f"Q: {q['question']}\nA: {reply}")

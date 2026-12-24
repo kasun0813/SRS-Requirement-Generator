@@ -12,7 +12,13 @@ following the IEEE 29148 structure:
 4. Non-Functional Requirements: NFR-001... (performance, security, usability)
 5. External Integrations
 6. Open Questions
-Use only the given requirements. Mark any assumption with [ASSUMPTION]."""
+Use only the given requirements. Mark any assumption with [ASSUMPTION].
+Rules:
+- Always include login/authentication and admin/data setup requirements.
+- Each FR must describe exactly ONE capability. Split anything with "and".
+- Never use vague words (fast, secure, intuitive) without a number or standard.
+- Every integration mentioned anywhere must be listed in External Integrations.
+"""
 
 def write_srs(requirements: dict, feedback: list | None = None) -> str:
     user_input = json.dumps(requirements, indent=2)

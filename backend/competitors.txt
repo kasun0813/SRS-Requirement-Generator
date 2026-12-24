@@ -1,0 +1,2 @@
+FitTrack: QR check-in, member app, class booking, trainer ratings, PayHere payments.
+GymPro LK: web dashboard for owners, SMS reminders, attendance reports, multi-branch support.

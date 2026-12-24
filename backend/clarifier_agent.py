@@ -12,6 +12,7 @@ Return ONLY JSON:
   {"topic": "...", "question": "...", "why_it_matters": "...",
    "suggested_answers": ["...", "...", "..."]}
 ]}
+If competitor_gaps are given, ask whether the client wants each gap feature.
 Ask at most 6 questions, most important first."""
 
 def clarify(requirements: dict) -> dict:
