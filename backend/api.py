@@ -1,4 +1,6 @@
-﻿from fastapi import FastAPI, HTTPException
+﻿import time
+ 
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from postgrest.exceptions import APIError
 from pydantic import BaseModel, Field
@@ -8,13 +10,23 @@ from architect_agent import design
 from clarifier_agent import clarify
 from competitor_agent import analyze
 from extractor_agent import extract
-from github_agent import create_issue, plan_issues
+from github_agent import (
+    GitHubError,
+    check_repo,
+    create_issue,
+    parse_repo,
+    plan_issues,
+    requirement_ids,
+)
 from pdf_export import router as pdf_router
 from reviewer_agent import review
 from reviser_agent import revise
 from srs_writer_agent import write_srs
  
 app = FastAPI(title="SRS Generator API")
+ 
+# Small batches keep the AI answers detailed
+ISSUES_PER_CALL = 8
  
 # Allow the Next.js frontend to call this API
 app.add_middleware(
@@ -51,6 +63,10 @@ class ReviseRequest(BaseModel):
  
 class DesignRequest(BaseModel):
     instructions: str = ""
+ 
+ 
+class RepoRequest(BaseModel):
+    repo: str = Field(min_length=1)
  
  
 def load_project(project_id: str) -> dict:
@@ -160,6 +176,18 @@ def generate_design(project_id: str, req: DesignRequest):
     return db.update_project(project_id, {"design": document, "status": "design_ready"})
  
  
+@app.put("/projects/{project_id}/repo")
+def save_repo(project_id: str, req: RepoRequest):
+    project = load_project(project_id)
+    if project["issues"]:
+        raise HTTPException(status_code=409, detail="This project already has issues in its repo")
+    try:
+        repo = check_repo(parse_repo(req.repo))
+    except GitHubError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    return db.update_project(project_id, {"github_repo": repo})
+ 
+ 
 @app.post("/projects/{project_id}/create-issues")
 def create_issues(project_id: str):
     project = load_project(project_id)
@@ -167,7 +195,29 @@ def create_issues(project_id: str):
         raise HTTPException(status_code=409, detail="Issues already created")
     if project["status"] != "design_ready":
         raise HTTPException(status_code=409, detail="Generate the design first")
-    urls = [create_issue(issue) for issue in plan_issues(project["srs"])]
-    db.update_project(project_id, {"status": "issues_created"})
-    return {"created": len(urls), "urls": urls}
+    if not project["github_repo"]:
+        raise HTTPException(status_code=409, detail="Save a GitHub repo for this project first")
+ 
+    all_ids = requirement_ids(project["srs"])
+    if not all_ids:
+        raise HTTPException(status_code=409, detail="The SRS has no FR or NFR numbers")
+ 
+    # Save after every issue, so a second try continues and never creates duplicates
+    issues = project["issues"]
+    done = {issue["id"] for issue in issues}
+    todo = [i for i in all_ids if i not in done]
+    for start in range(0, len(todo), ISSUES_PER_CALL):
+        batch = todo[start : start + ISSUES_PER_CALL]
+        print(f"Writing issues {batch[0]} to {batch[-1]}")
+        for plan in plan_issues(project["srs"], project["design"], batch):
+            try:
+                issues.append(create_issue(project["github_repo"], plan))
+            except GitHubError as error:
+                raise HTTPException(status_code=502, detail=str(error))
+            project = db.update_project(project_id, {"issues": issues})
+            time.sleep(1)  # GitHub blocks tokens that create issues too fast
+ 
+    if len(issues) == len(all_ids):
+        project = db.update_project(project_id, {"status": "issues_created"})
+    return project
  
