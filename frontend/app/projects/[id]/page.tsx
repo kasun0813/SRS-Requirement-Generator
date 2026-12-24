@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { analyzeProject, createIssues, generateSrs, getProject } from "@/lib/api";
 import type { Project } from "@/lib/types";
  
@@ -59,6 +61,16 @@ export default function ProjectPage() {
       setIssueUrls(result.urls);
       setProject(await getProject(id));
     });
+  }
+ 
+  function handleDownload() {
+    if (!project?.srs) return;
+    const url = URL.createObjectURL(new Blob([project.srs], { type: "text/markdown" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${project.name}-SRS.md`;
+    link.click();
+    URL.revokeObjectURL(url);
   }
  
   if (!project) {
@@ -136,11 +148,16 @@ export default function ProjectPage() {
  
       {project.srs && (
         <section className="space-y-4">
-          {project.status === "srs_ready" && (
-            <button onClick={handleCreateIssues} disabled={busy !== ""} className={buttonClass}>
-              Create GitHub Issues
+          <div className="flex gap-3">
+            <button onClick={handleDownload} className={buttonClass}>
+              Download SRS
             </button>
-          )}
+            {project.status === "srs_ready" && (
+              <button onClick={handleCreateIssues} disabled={busy !== ""} className={buttonClass}>
+                Create GitHub Issues
+              </button>
+            )}
+          </div>
  
           {issueUrls.length > 0 && (
             <ul className="list-disc pl-5">
@@ -154,8 +171,8 @@ export default function ProjectPage() {
             </ul>
           )}
  
-          <article className="whitespace-pre-wrap rounded-lg border border-gray-300 p-6">
-            {project.srs}
+          <article className="prose max-w-none rounded-lg border border-gray-300 p-6 dark:prose-invert">
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{project.srs}</ReactMarkdown>
           </article>
         </section>
       )}
