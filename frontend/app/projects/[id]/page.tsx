@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import BackLink from "@/components/BackLink";
 import Icon from "@/components/Icon";
 import IssuesPanel from "@/components/IssuesPanel";
 import MarkdownView from "@/components/MarkdownView";
@@ -163,10 +163,7 @@ export default function ProjectPage() {
     <div className="flex flex-1 flex-col lg:flex-row">
       <aside className="border-b border-line bg-card px-4 pt-4 pb-2 lg:w-64 lg:shrink-0 lg:border-r lg:border-b-0 lg:py-6">
         <div className="lg:sticky lg:top-21">
-          <Link href="/" className="inline-flex items-center gap-1 text-sm hover:underline">
-            <Icon name="back" />
-            All projects
-          </Link>
+          <BackLink className="lg:w-full" />
           <p className="mt-3 font-heading text-lg leading-snug font-semibold wrap-break-word lg:mt-5">
             {project.name}
           </p>

@@ -1,5 +1,5 @@
 const PATHS = {
-  back: "M15 6l-6 6 6 6",
+  arrow: "M19 12H5M11 6l-6 6 6 6",
   check: "M5 12.5l4.5 4.5L19 7.5",
   down: "M7 10l5 5 5-5",
   download: "M12 4v11M7 11l5 5 5-5M5 20h14",

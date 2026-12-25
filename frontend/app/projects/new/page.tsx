@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent } from "react";
+import BackLink from "@/components/BackLink";
 import Icon from "@/components/Icon";
 import { ErrorNotice } from "@/components/Notice";
 import { createProject } from "@/lib/api";
@@ -43,10 +43,7 @@ export default function NewProject() {
 
   return (
     <main className="mx-auto w-full max-w-6xl animate-rise px-4 py-8 sm:px-6 sm:py-10">
-      <Link href="/" className="inline-flex items-center gap-1 text-sm hover:underline">
-        <Icon name="back" />
-        All projects
-      </Link>
+      <BackLink />
       <h1 className={`${pageTitle} mt-4`}>New project</h1>
       <p className="mt-1 text-muted">
         Add the client meeting. The AI reads it and asks you about anything that is missing.
