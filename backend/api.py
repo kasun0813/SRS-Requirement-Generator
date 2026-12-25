@@ -22,10 +22,9 @@ from github_agent import (
 from pdf_export import router as pdf_router
 from photos import add_photos
 from prototype_agent import (
-    SCREENS_PER_CALL,
     change_prototype,
-    draw_screens,
-    missing_screens,
+    is_finished,
+    next_step,
     plan_prototype,
     render_prototype,
 )
@@ -200,22 +199,15 @@ def generate_prototype(project_id: str, req: PrototypeRequest):
 
     prototype = None if req.start_over else project["prototype"]
     if not prototype:
-        prototype = add_photos(plan_prototype(*documents, req.instructions))
-        project = db.update_project(project_id, {"prototype": prototype})
-    elif req.instructions and not missing_screens(prototype):
-        prototype = add_photos(change_prototype(*documents, prototype, req.instructions))
-        project = db.update_project(project_id, {"prototype": prototype})
+        prototype = plan_prototype(*documents, req.instructions)
+    elif req.instructions and is_finished(prototype):
+        prototype = change_prototype(*documents, prototype, req.instructions)
 
-    todo = missing_screens(prototype)
-    if not todo and not req.instructions:
-        # Every screen is ready, so this call only looks for the missing photos
-        return db.update_project(project_id, {"prototype": add_photos(prototype)})
-
-    # Save after every batch, so a second try continues where this one stopped
-    for start in range(0, len(todo), SCREENS_PER_CALL):
-        batch = todo[start : start + SCREENS_PER_CALL]
-        prototype = add_photos(draw_screens(*documents, prototype, batch))
-        project = db.update_project(project_id, {"prototype": prototype})
+    # Save after every step, so a second try continues where this one stopped
+    project = db.update_project(project_id, {"prototype": add_photos(prototype)})
+    while not is_finished(project["prototype"]):
+        prototype = next_step(*documents, project["prototype"])
+        project = db.update_project(project_id, {"prototype": add_photos(prototype)})
     return project
 
 

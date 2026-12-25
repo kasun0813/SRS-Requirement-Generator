@@ -19,6 +19,14 @@ export type Issue = {
 export type Prototype = {
   screens: { id: string; name: string; blocks?: unknown[] }[];
   missing_photos?: number;
+  finished?: boolean;
+  content?: unknown;
+  coverage?: {
+    design_total: number;
+    design_missing: string[];
+    requirement_total: number;
+    requirement_missing: string[];
+  };
 };
 
 export type ProjectSummary = {

@@ -72,7 +72,7 @@ body { display: grid; grid-template: 48px 1fr / 232px 1fr 248px; overflow: hidde
 #play { position: fixed; inset: 0; background: #1e1e1e; color: #fff; display: grid; grid-template-rows: 48px 1fr; z-index: 5; }
 #play header { position: relative; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 0 12px; }
 #play .tool:hover { background: #383838; }
-#play select { height: 32px; max-width: 46vw; border: 1px solid #555; border-radius: 6px; padding: 0 8px; background: #2c2c2c; color: #fff; }
+#jump, #state { height: 32px; max-width: 46vw; border: 1px solid #555; border-radius: 6px; padding: 0 8px; background: #2c2c2c; color: #fff; }
 #play .space { flex: 1; }
 #stage { position: relative; overflow: hidden; }
 #device { position: absolute; left: 50%; top: 50%; transform-origin: 0 0; overflow: hidden; }
@@ -213,7 +213,21 @@ body { display: grid; grid-template: 48px 1fr / 232px 1fr 248px; overflow: hidde
 .pair + .pair { border-top: 1px solid var(--line); }
 .pair b { text-align: right; font-weight: 600; }
 .pair.total { font-size: 18px; } .pair.total span, .pair.total b { color: var(--ink); font-weight: 700; }
-.tablewrap { overflow: hidden; }
+.tablewrap { overflow-x: auto; }
+td .btn { display: inline-flex; width: auto !important; min-height: 34px; padding: 5px 14px; font-size: 13px; white-space: nowrap; }
+.switch { flex: none; width: 42px; height: 24px; margin: 0; border-radius: 99px; appearance: none; background: #b4bac5; cursor: pointer; transition: background .15s; }
+.switch::before { content: ""; display: block; width: 18px; height: 18px; margin: 3px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.switch:checked { background: var(--primary); } .switch:checked::before { transform: translateX(18px); }
+.field.line { display: flex; align-items: center; justify-content: space-between; }
+.stepper { display: flex; align-items: center; gap: 14px; } .stepper button { width: 38px; height: 38px; border-radius: 50%; border: 1px solid #cfd3db; background: #fff; display: grid; place-items: center; font-size: 20px; line-height: 1; } .stepper output { min-width: 20px; text-align: center; font-weight: 700; font-size: 17px; }
+.stars { display: flex; gap: 6px; } .stars button { color: #cfd3db; } .stars svg.i { width: 32px; height: 32px; } .stars .on { color: #e8a100; } .stars .on svg.i { fill: currentColor; }
+.choice { display: grid; gap: 12px; } .choice .title { margin: 0 !important; }
+.option { display: flex; align-items: center; gap: 14px; padding: 16px; cursor: pointer; } .option:has(:checked) { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+.option input { width: 20px; height: 20px; margin: 0; accent-color: var(--primary); } .option b { display: block; font-weight: 600; } .option small { display: block; color: var(--soft); }
+.next { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 1.5px dashed #0d99ff; border-radius: 10px; background: #eef7ff; color: #0b5c99; font: 500 14px/1.4 Inter, system-ui, sans-serif; }
+.next b { display: block; font-weight: 600; } .next svg.i { margin-left: auto; }
+.message { display: grid; justify-items: center; gap: 14px; padding: 72px 28px; text-align: center; font-size: 17px; color: var(--soft); } .message svg.i { width: 48px; height: 48px; stroke-width: 1.5; }
+.ghost { border-radius: var(--r1); background: #e4e6ea; }
 .tablewrap .title { padding: 18px 20px 0; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th { text-align: left; font-weight: 500; color: var(--soft); font-size: 13px; } th, td { padding: 13px 20px; border-bottom: 1px solid var(--line); }
@@ -258,7 +272,7 @@ tr[data-to] { cursor: pointer; } tr[data-to]:hover { background: var(--page); }
   <header>
     <button class="tool" id="closeBtn">All screens</button>
     <details class="credit" hidden><summary class="tool">Photo credits</summary><div></div></details><span class="space"></span>
-    <select id="jump" aria-label="Go to screen"></select><span class="space"></span>
+    <select id="jump" aria-label="Go to screen"></select><select id="state" aria-label="Screen state"></select><span class="space"></span>
     <button class="tool" id="backBtn">Back</button><button class="tool" id="restartBtn">Restart</button>
   </header>
   <div id="stage"><div id="device"></div></div>
@@ -305,12 +319,22 @@ function badge(text) {
 const button = (b, extra = "") =>
   `<button class="btn ${["secondary", "danger"].includes(b.style) ? b.style : ""} ${extra}"${link(b.to)}>${esc(b.label)}</button>`;
 
+const toggle = (on) => `<input type="checkbox" role="switch" class="switch"${on && on !== "false" && on !== "off" ? " checked" : ""}>`;
+
+function cell(value, column, first) {
+  if (value && typeof value === "object") return "toggle" in value ? toggle(value.toggle) : button(value);
+  return !first && /status|state|payment/i.test(column) ? badge(value) : esc(value);
+}
+
 function field(f) {
   const label = esc(f.label), value = esc(f.value), hint = esc(f.placeholder);
   if (f.type === "checkbox") return `<label class="field check"><input type="checkbox"${f.value ? " checked" : ""}>${label}</label>`;
   if (f.type === "upload") return `<div class="field">${label}<div class="upload">${icon("upload")}${hint || "Choose a file"}</div></div>`;
   if (f.type === "select") return `<label class="field">${label}<select>${list(f.options).map((o) => `<option${o === f.value ? " selected" : ""}>${esc(o)}</option>`).join("")}</select></label>`;
   if (f.type === "textarea") return `<label class="field">${label}<textarea placeholder="${hint}">${value}</textarea></label>`;
+  if (f.type === "toggle") return `<label class="field line">${label}${toggle(f.value)}</label>`;
+  if (f.type === "quantity") return `<div class="field line">${label}<div class="stepper"><button data-step="-1" aria-label="Less">−</button><output>${Math.max(1, parseInt(f.value, 10) || 1)}</output><button data-step="1" aria-label="More">+</button></div></div>`;
+  if (f.type === "rating") return `<div class="field">${label}<div class="stars">${[1, 2, 3, 4, 5].map((n) => `<button data-star class="${n <= (parseInt(f.value, 10) || 0) ? "on" : ""}" aria-label="${n} of 5">${icon("star")}</button>`).join("")}</div></div>`;
   const type = ["password", "date", "time", "number"].includes(f.type) ? f.type : "text";
   return `<label class="field">${label}<input type="${type}" value="${value}" placeholder="${hint}" autocomplete="off"></label>`;
 }
@@ -350,7 +374,7 @@ const BLOCKS = {
   },
   table: (b) => {
     const columns = list(b.columns);
-    const rows = list(b.rows).map((row) => `<tr${link(b.to)}>${columns.map((c, i) => `<td>${i && /status|state|payment/i.test(c) ? badge(list(row)[i]) : esc(list(row)[i])}</td>`).join("")}</tr>`);
+    const rows = list(b.rows).map((row) => `<tr${link(b.to)}>${columns.map((c, i) => `<td>${cell(Array.isArray(row) ? row[i] : "", c, i === 0)}</td>`).join("")}</tr>`);
     return `<section class="tablewrap card">${title(b)}<table><thead><tr>${columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></section>`;
   },
   list: (b) => `<section>${title(b)}<div class="card">${list(b.items).map((i) => `<button class="row"${link(i.to)}>${i.icon || i.image ? face(i) : ""}<div class="grow"><b>${esc(i.title)}</b><small>${esc(i.subtitle)}</small></div><div class="end">${i.value ? `<b>${esc(i.value)}</b>` : ""}${badge(i.badge)}</div></button>`).join("") || '<p class="empty">Nothing here yet</p>'}</div></section>`,
@@ -362,18 +386,30 @@ const BLOCKS = {
   slots: (b) => `<section class="slots card">${title(b)}<div class="days" data-pick>${list(b.days).slice(0, 7).map((d, i) => `<button class="day ${i ? "" : "on"}">${esc(d)}</button>`).join("")}</div>${pills(b.times)}</section>`,
   map: (b) => `<section class="card"><div class="map"><svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M290-10c-30 70 40 110 0 260h120V-10z" fill="#c5dcea"/><rect x="30" y="140" width="80" height="60" rx="8" fill="#cfe3cf"/><path d="M-10 70 410 110M-10 215 410 180M80-10 130 250M220-10 200 250" stroke="#fff" stroke-width="12" fill="none"/><path d="M92 62 213 82 205 196" stroke="var(--primary)" stroke-width="5" fill="none" stroke-linejoin="round" stroke-linecap="round"/><circle cx="92" cy="62" r="8" fill="#fff" stroke="var(--primary)" stroke-width="5"/><circle cx="205" cy="196" r="11" fill="var(--primary)" stroke="#fff" stroke-width="4"/></svg></div><div class="map-text"><b>${esc(b.title)}</b><p class="soft">${esc(b.text)}</p></div></section>`,
   qr: (b) => `<section class="qr card">${fakeQr(b.title || "qr")}<div><h2 class="title" style="margin:0 !important">${esc(b.title)}</h2><p class="soft">${esc(b.text)}</p></div></section>`,
+  choice: (b) => {
+    const items = list(b.items), group = `choice${choices++}`;
+    return `<section class="choice">${title(b)}${items.map((i, n) => `<label class="option card"${link(i.to).replace("data-to", "data-go")}><input type="radio" name="${group}"${n ? "" : " checked"}>${icon(i.icon || "circle-check")}<div class="grow"><b>${esc(i.label)}</b><small>${esc(i.text)}</small></div></label>`).join("")}${button({ label: "Continue", ...b.button, to: items[0]?.to })}</section>`;
+  },
+  next: (b) => `<button class="next"${link(b.to)}><span><b>Next in this demo</b>${esc(b.text)}</span>${icon("arrow-right")}</button>`,
   buttons: (b) => `<section class="btns">${list(b.items).map((i) => button(i)).join("")}</section>`,
 };
+let choices = 0;
 const pills = (items) => `<div class="pills" data-pick>${list(items).map((t, i) => `<button class="pill ${i ? "" : "on"}">${esc(t)}</button>`).join("")}</div>`;
 
 function drawBlock(block) {
   if (!Object.hasOwn(BLOCKS, block.type)) return "";
   const html = BLOCKS[block.type](block);
-  return block.half ? `<div class="half">${html}</div>` : html;
+  const wide = block.type === "table" && list(block.columns).length > 4; // Too wide for half a screen
+  return block.half && !wide ? `<div class="half">${html}</div>` : html;
 }
 
 // ---------- A whole screen ----------
-function drawScreen(screen) {
+function drawState(screen, state) {
+  if (state === "loading") return [90, 220, 160, 160].map((h) => `<div class="ghost" style="height:${h}px"></div>`).join("");
+  return `<div class="message">${icon(state === "error" ? "triangle-alert" : "folder")}<p>${esc(screen.states[state])}</p></div>`;
+}
+
+function drawScreen(screen, state) {
   const role = roleOf(screen), mobile = screen.device === "mobile";
   const nav = list(role.nav).filter((n) => byId.has(n.to));
   const logo = `<div class="logo"><span class="mark">${icon(data.icon)}</span><span class="word">${esc(data.name)}</span></div>`;
@@ -381,7 +417,7 @@ function drawScreen(screen) {
   const isRoot = nav.some((n) => n.to === screen.id);
   const back = !isRoot && screen.layout === "app" ? `<button class="round" data-back aria-label="Back">${icon("arrow-left")}</button>` : "";
   const head = `<div class="head">${back}<div><h1>${esc(screen.title || screen.name)}</h1>${screen.subtitle ? `<p class="soft">${esc(screen.subtitle)}</p>` : ""}</div></div>`;
-  const body = `<div class="blocks">${list(screen.blocks).map(drawBlock).join("")}</div>`;
+  const body = `<div class="blocks">${state ? drawState(screen, state) : list(screen.blocks).map(drawBlock).join("")}</div>`;
   const cover = photo(data.cover_image, "large");
   const frame = (inner) => `<div class="screen ${cover ? "has-photo" : ""} ${mobile ? "mobile" : "desktop"} ${esc(screen.layout)}">${inner}</div>`;
 
@@ -446,8 +482,9 @@ function buildCanvas() {
 // Where each screen leads, without the menu links that every screen has
 function linksFrom(id) {
   const found = new Map();
-  boards.get(id).querySelectorAll(".scroll [data-to]").forEach((el) => {
-    if (el.dataset.to !== id && !found.has(el.dataset.to)) found.set(el.dataset.to, el);
+  boards.get(id).querySelectorAll(".scroll [data-to], .scroll [data-go]").forEach((el) => {
+    const to = el.dataset.to || el.dataset.go;
+    if (to !== id && !found.has(to)) found.set(to, el);
   });
   return found;
 }
@@ -520,17 +557,54 @@ function drawRight() {
   if (screen) {
     const board = boards.get(selected).querySelector(".screen");
     const links = [...linksFrom(selected)].map(([to, el]) => `<div class="prop"><span>${esc((el.querySelector("b") || el).textContent.trim().slice(0, 22) || "Row")}</span><button class="goto" data-id="${esc(to)}">${esc(byId.get(to).name)}</button></div>`).join("");
+    const steps = list(screen.covers).map((name) => `<div class="prop">${esc(name)}</div>`).join("");
     const needs = list(screen.requirements).map(esc).join(", ");
-    html = `<h2>${esc(screen.name)}</h2><div class="prop">Size<b>${board.offsetWidth} × ${board.offsetHeight}</b></div><div class="prop">Role<b>${esc(screen.role)}</b></div>${needs ? `<h2>Requirements</h2><div class="prop">${needs}</div>` : ""}<h2>Connections</h2>${links || '<div class="prop">Only the menu links</div>'}`;
+    html = `<h2>${esc(screen.name)}</h2><div class="prop">Size<b>${board.offsetWidth} × ${board.offsetHeight}</b></div><div class="prop">Role<b>${esc(screen.role)}</b></div>${steps ? `<h2>In the design document</h2>${steps}` : ""}${needs ? `<h2>Requirements</h2><div class="prop">${needs}</div>` : ""}<h2>Connections</h2>${links || '<div class="prop">Only the menu links</div>'}`;
   }
   const color = (name, value) => `<div class="prop"><i class="chip" style="background:${value}"></i>${name}<b>${value.startsWith("#") ? value.toUpperCase() : ""}</b></div>`;
   html += `<h2>Colors</h2>${color("Primary", primary)}${color("Primary tint", vars["--tint"])}${color("Text", "#15171c")}<h2>Text</h2><div class="prop">Font<b>${font}</b></div><h2>Corners</h2><div class="prop">Cards<b>${radius[0]} px</b></div><div class="prop">Buttons and fields<b>${radius[1]} px</b></div>`;
   $("right").innerHTML = html;
 }
 
+// ---------- Sample items: a clicked item opens a page about that item ----------
+const items = list(data.content?.collections).flatMap((c) => list(c.items)).filter((i) => typeof i.name === "string" && i.name);
+const itemIn = (text) => items.filter((i) => String(text).includes(i.name)).sort((a, b) => b.name.length - a.name.length)[0];
+
+// The item a screen is about: the one in its photo block or in its form
+function itemOf(screen) {
+  for (const block of list(screen.blocks)) {
+    const texts = block.type === "photo" ? [block.title] : block.type === "form" ? list(block.fields).map((f) => f.value) : [];
+    const found = items.find((i) => texts.includes(i.name));
+    if (found) return found;
+  }
+}
+
+// The same screen, with the texts and photo of one item replaced by those of another
+function withItem(screen, to) {
+  const from = to && itemOf(screen);
+  if (!from || from === to) return screen;
+  const swaps = new Map();
+  const detail = (item, label) => list(item.details).find((d) => d.label === label)?.value;
+  for (const d of list(from.details)) if (detail(to, d.label)) swaps.set(d.value, detail(to, d.label));
+  for (const key of ["group", "status", "image", "text", "value", "name"]) if (from[key] && to[key]) swaps.set(from[key], to[key]);
+  const number = (text) => String(text).match(/\d[\d,.]*/)?.[0]; // A price field often has no currency
+  if (number(from.value) && number(to.value)) swaps.set(number(from.value), number(to.value));
+  const change = (value, key) => {
+    if (key === "options" || key === "to" || key === "icon") return value;
+    if (Array.isArray(value)) return value.map((v) => change(v));
+    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, change(v, k)]));
+    if (typeof value !== "string") return value;
+    if (swaps.has(value)) return swaps.get(value);
+    return ["name", "value"].reduce((text, part) => (from[part] && to[part] ? text.replaceAll(from[part], to[part]) : text), value);
+  };
+  return { ...screen, title: change(screen.title), subtitle: change(screen.subtitle), blocks: change(screen.blocks) };
+}
+
 // ---------- Present mode ----------
 const device = $("device");
+const picked = new Map(); // The item that each screen shows now, by screen id
 let trail = [];
+const current = () => withItem(byId.get(trail.at(-1)), picked.get(trail.at(-1)));
 
 function sizeDevice() {
   const screen = byId.get(trail.at(-1));
@@ -544,12 +618,16 @@ function sizeDevice() {
 }
 
 function show(id) {
-  device.innerHTML = drawScreen(byId.get(id));
+  const screen = byId.get(id), states = screen.states && typeof screen.states === "object" ? screen.states : {};
+  device.innerHTML = drawScreen(current());
+  const names = ["empty", "error"].filter((s) => typeof states[s] === "string" && states[s]);
+  $("state").hidden = !names.length;
+  $("state").innerHTML = ["", "loading", ...names].map((s) => `<option value="${s}">${{ "": "With data", loading: "Loading", empty: "Empty", error: "Error" }[s]}</option>`).join("");
   $("jump").value = id;
   $("backBtn").disabled = trail.length < 2;
   sizeDevice();
 }
-const go = (id) => { trail.push(id); show(id); };
+const go = (id, item) => { trail.push(id); item ? picked.set(id, item) : picked.delete(id); show(id); };
 const goBack = () => { if (trail.length > 1) { trail.pop(); show(trail.at(-1)); } };
 const present = (id) => { $("play").hidden = false; trail = []; go(id); };
 const closePlay = () => { $("play").hidden = true; const id = trail.at(-1); trail = []; select(id, true); };
@@ -561,9 +639,20 @@ device.addEventListener("click", (event) => {
     pick.parentElement.querySelectorAll(".on").forEach((el) => el.classList.remove("on"));
     return pick.classList.add("on");
   }
+  const step = event.target.closest("[data-step]"), star = event.target.closest("[data-star]");
+  if (step) {
+    const count = step.parentElement.querySelector("output");
+    return (count.textContent = Math.max(1, Number(count.textContent) + Number(step.dataset.step)));
+  }
+  if (star) {
+    const all = [...star.parentElement.children];
+    return all.forEach((el, n) => el.classList.toggle("on", n <= all.indexOf(star)));
+  }
   if (event.target.closest("[data-back]")) return trail.length > 1 ? goBack() : go(list(roleOf(byId.get(trail.at(-1))).nav).find((n) => byId.has(n.to))?.to || firstScreen());
+  if (event.target.closest(".switch")) return;
   const target = event.target.closest("[data-to]");
-  if (target) return go(target.dataset.to);
+  const box = target?.closest("tr, .tile, .row");
+  if (target) return go(target.dataset.to, box && itemIn((box.querySelector("b, td") || box).textContent));
   if (event.target.closest("input, select, textarea, label")) return;
   // Clicked something that leads nowhere: flash the parts that can be clicked
   device.querySelectorAll("[data-to]").forEach((el) => {
@@ -572,6 +661,15 @@ device.addEventListener("click", (event) => {
     el.classList.add("hint");
   });
   setTimeout(() => device.querySelectorAll(".hint").forEach((el) => el.classList.remove("hint")), 650);
+});
+
+// The button of a choice opens the screen of the picked item
+device.addEventListener("change", (event) => {
+  const option = event.target.closest(".option");
+  if (!option) return;
+  const next = option.parentElement.querySelector(".btn");
+  if (option.dataset.go) next.dataset.to = option.dataset.go;
+  else delete next.dataset.to;
 });
 
 // ---------- Start ----------
@@ -628,6 +726,7 @@ if (!screens.length) {
   $("closeBtn").onclick = closePlay;
   $("backBtn").onclick = goBack;
   $("restartBtn").onclick = () => { trail = []; go(firstScreen()); };
+  $("state").onchange = (e) => (device.innerHTML = drawScreen(current(), e.target.value));
   $("jump").onchange = (e) => go(e.target.value);
   addEventListener("resize", () => (trail.length ? sizeDevice() : fitAll()));
   addEventListener("keydown", (e) => { if (e.key === "Escape" && trail.length) closePlay(); });

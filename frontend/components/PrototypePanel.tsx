@@ -23,7 +23,10 @@ export default function PrototypePanel({ project, disabled, run, onUpdate }: Pro
   const screens = project.prototype?.screens ?? [];
   const ready = screens.filter((screen) => screen.blocks?.length).length;
   const started = screens.length > 0;
-  const finished = started && ready === screens.length;
+  const allReady = started && ready === screens.length;
+  const finished = allReady && project.prototype?.finished !== false;
+  const coverage = finished ? project.prototype?.coverage : undefined;
+  const notShown = coverage ? [...coverage.design_missing, ...coverage.requirement_missing] : [];
   // Prototypes made before photo search have no count, so offer the search for them too
   const missingPhotos = finished ? project.prototype?.missing_photos : 0;
   const url = prototypeUrl(project.id);
@@ -54,7 +57,23 @@ export default function PrototypePanel({ project, disabled, run, onUpdate }: Pro
 
       {started && !finished && (
         <p>
-          {ready} of {screens.length} screens are ready.
+          {allReady
+            ? "Every screen is ready. Checking them against the design is not finished yet."
+            : `${ready} of ${screens.length} screens are ready.`}
+        </p>
+      )}
+
+      {finished && project.prototype?.content === undefined && (
+        <p>This is an older prototype. Press Start over to make one with more content that fits the project.</p>
+      )}
+
+      {coverage && (
+        <p>
+          Planned from the design: {coverage.design_total - coverage.design_missing.length} of{" "}
+          {coverage.design_total} screens and steps, and{" "}
+          {coverage.requirement_total - coverage.requirement_missing.length} of{" "}
+          {coverage.requirement_total} requirements.
+          {notShown.length > 0 && ` Not on a screen: ${notShown.join(", ")}.`}
         </p>
       )}
 
