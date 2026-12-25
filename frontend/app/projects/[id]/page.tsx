@@ -3,8 +3,13 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import Icon from "@/components/Icon";
+import IssuesPanel from "@/components/IssuesPanel";
 import MarkdownView from "@/components/MarkdownView";
+import { BusyNotice, ErrorNotice } from "@/components/Notice";
 import PrototypePanel from "@/components/PrototypePanel";
+import QuestionCard from "@/components/QuestionCard";
+import StepNav from "@/components/StepNav";
 import {
   ApiError,
   analyzeProject,
@@ -17,10 +22,9 @@ import {
   saveRepo,
   saveSrs,
 } from "@/lib/api";
+import { currentStep, formatDate, isOpen, type StepId } from "@/lib/steps";
 import type { Project } from "@/lib/types";
-
-const buttonClass =
-  "rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:opacity-50";
+import { card, cardTitle, field, pageTitle, primaryButton, secondaryButton } from "@/lib/ui";
 
 export default function ProjectPage() {
   const { id } = useParams<{ id: string }>();
@@ -30,6 +34,7 @@ export default function ProjectPage() {
   const [draft, setDraft] = useState<string | null>(null); // null = not editing
   const [instructions, setInstructions] = useState("");
   const [designNotes, setDesignNotes] = useState("");
+  const [selected, setSelected] = useState<StepId | null>(null); // null = the current step
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
 
@@ -59,6 +64,7 @@ export default function ProjectPage() {
   function handleAnalyze() {
     run("Analyzing the transcript...", async () => {
       setProject(await analyzeProject(id));
+      setSelected(null);
     });
   }
 
@@ -69,6 +75,7 @@ export default function ProjectPage() {
     }));
     run("Writing and reviewing the SRS. This can take a few minutes...", async () => {
       setProject(await generateSrs(id, payload));
+      setSelected(null);
     });
   }
 
@@ -90,6 +97,7 @@ export default function ProjectPage() {
     if (!window.confirm("Approve this SRS? You cannot edit it after this.")) return;
     run("Approving...", async () => {
       setProject(await approveSrs(id));
+      setSelected(null);
     });
   }
 
@@ -121,250 +129,302 @@ export default function ProjectPage() {
   }
 
   if (!project) {
-    return <main className="mx-auto w-full max-w-4xl p-8">{error || "Loading..."}</main>;
+    return (
+      <main className="mx-auto w-full max-w-3xl p-6">
+        {error ? <ErrorNotice message={error} /> : <BusyNotice message="Loading..." />}
+      </main>
+    );
   }
 
+  const step = selected && isOpen(selected, project) ? selected : currentStep(project.status);
+  const questions = project.questions ?? [];
+  const answered = questions.filter((_, index) => answers[index]?.trim()).length;
+
   return (
-    <main className="mx-auto w-full max-w-4xl space-y-6 p-8">
-      <Link href="/" className="text-sm text-blue-600 hover:underline">
-        Back to projects
-      </Link>
-
-      <div>
-        <h1 className="text-2xl font-bold">{project.name}</h1>
-        <p className="text-gray-500">
-          {project.status}
-          {project.score !== null && ` · Score: ${project.score}/10`}
-        </p>
-      </div>
-
-      {busy && <p className="rounded-lg border border-blue-500 p-3">{busy}</p>}
-      {error && <p className="text-red-500">{error}</p>}
-
-      {project.status === "draft" && (
-        <section className="space-y-4">
-          <p className="whitespace-pre-wrap rounded-lg border border-gray-300 p-4">
-            {project.transcript}
+    <div className="flex flex-1 flex-col lg:flex-row">
+      <aside className="border-b border-line bg-card px-4 pt-4 pb-2 lg:w-64 lg:shrink-0 lg:border-r lg:border-b-0 lg:py-6">
+        <div className="lg:sticky lg:top-6">
+          <Link href="/" className="inline-flex items-center gap-1 text-sm hover:underline">
+            <Icon name="back" />
+            All projects
+          </Link>
+          <p className="mt-3 font-heading text-lg leading-snug font-semibold wrap-break-word lg:mt-5">
+            {project.name}
           </p>
-          <button onClick={handleAnalyze} disabled={busy !== ""} className={buttonClass}>
-            Analyze
-          </button>
-        </section>
-      )}
+          <p className="mb-3 text-sm text-muted lg:mb-6">
+            Created {formatDate(project.created_at)}
+            {project.score !== null && ` · Score: ${project.score}/10`}
+          </p>
+          <StepNav project={project} active={step} onSelect={setSelected} />
+        </div>
+      </aside>
 
-      {project.status === "questions" && (
-        <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Clarification questions</h2>
+      <main className="min-w-0 flex-1 space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        {busy && <BusyNotice message={busy} />}
+        {error && <ErrorNotice message={error} />}
 
-          {(project.questions ?? []).map((q, index) => (
-            <div key={index} className="space-y-3 rounded-lg border border-gray-300 p-4">
-              <p className="font-medium">{q.question}</p>
-              <p className="text-sm text-gray-500">{q.why_it_matters}</p>
-
-              <div className="flex flex-wrap gap-2">
-                {q.suggested_answers.map((suggestion) => (
-                  <button
-                    key={suggestion}
-                    onClick={() => setAnswers({ ...answers, [index]: suggestion })}
-                    className={`rounded-full border px-3 py-1 text-sm ${
-                      answers[index] === suggestion
-                        ? "border-blue-600 bg-blue-600 text-white"
-                        : "border-gray-300 hover:border-blue-500"
-                    }`}
-                  >
-                    {suggestion}
-                  </button>
-                ))}
-              </div>
-
-              <input
-                aria-label={`Answer for: ${q.question}`}
-                placeholder="Pick a suggestion or type your own answer"
-                value={answers[index] ?? ""}
-                onChange={(e) => setAnswers({ ...answers, [index]: e.target.value })}
-                className="w-full rounded-lg border border-gray-300 bg-transparent p-2"
-              />
+        {step === "transcript" && (
+          <section className="mx-auto max-w-4xl space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h1 className={pageTitle}>Transcript</h1>
+              {project.status === "draft" && (
+                <button onClick={handleAnalyze} disabled={busy !== ""} className={primaryButton}>
+                  Analyze
+                </button>
+              )}
             </div>
-          ))}
+            <p className={`${card} p-5 leading-relaxed wrap-break-word whitespace-pre-wrap sm:p-8`}>
+              {project.transcript}
+            </p>
+          </section>
+        )}
 
-          <button onClick={handleGenerate} disabled={busy !== ""} className={buttonClass}>
-            Generate SRS
-          </button>
-        </section>
-      )}
-
-      {["approved", "design_ready"].includes(project.status) && (
-        <section className="space-y-3 rounded-lg border border-gray-300 p-4">
-          <label className="block font-medium">
-            {project.design ? "Change the design" : "Preferences for the design (optional)"}
-            <textarea
-              rows={3}
-              value={designNotes}
-              onChange={(e) => setDesignNotes(e.target.value)}
-              placeholder="Example: The team knows React and Node.js. Keep hosting costs low"
-              className="mt-2 w-full rounded-lg border border-gray-300 bg-transparent p-2 font-normal"
-            />
-          </label>
-          <button
-            onClick={handleDesign}
-            disabled={busy !== "" || (project.design !== null && !designNotes.trim())}
-            className={buttonClass}
-          >
-            {project.design ? "Update Design" : "Generate Design"}
-          </button>
-        </section>
-      )}
-
-      {["design_ready", "issues_created"].includes(project.status) && (
-        <section className="space-y-4 rounded-lg border border-gray-300 p-4">
-          <h2 className="text-xl font-semibold">GitHub issues</h2>
-
-          {project.issues.length === 0 && project.status === "design_ready" && (
-            <div className="space-y-3">
-              <label className="block font-medium">
-                GitHub repo for this project
-                <input
-                  value={repoInput ?? project.github_repo ?? ""}
-                  onChange={(e) => setRepoInput(e.target.value)}
-                  placeholder="owner/repo-name or the GitHub link"
-                  className="mt-2 w-full rounded-lg border border-gray-300 bg-transparent p-2 font-normal"
-                />
-              </label>
-              <button
-                onClick={() => handleSaveRepo(repoInput ?? "")}
-                disabled={busy !== "" || !repoInput?.trim()}
-                className={buttonClass}
-              >
-                Save repo
-              </button>
-            </div>
-          )}
-
-          {project.github_repo && project.status === "design_ready" && (
-            <div className="space-y-3">
-              <p>
-                Issues will be created in <strong>{project.github_repo}</strong>
+        {step === "questions" && project.status === "questions" && (
+          <section className="mx-auto max-w-4xl space-y-5">
+            <div>
+              <h1 className={pageTitle}>Clarification questions</h1>
+              <p className="mt-1 text-muted">
+                The transcript does not answer these. Your answers go into the SRS.
               </p>
-              <button
-                onClick={handleCreateIssues}
-                disabled={busy !== "" || repoInput !== null}
-                className={buttonClass}
-              >
-                {project.issues.length > 0 ? "Create remaining issues" : "Create GitHub Issues"}
-              </button>
             </div>
-          )}
 
-          {project.issues.length > 0 && (
-            <ul className="list-disc space-y-1 pl-5">
-              {project.issues.map((issue) => (
-                <li key={issue.id}>
-                  <a
-                    href={issue.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-blue-600 hover:underline"
-                  >
-                    {issue.title}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {project.status === "issues_created" && project.issues.length === 0 && (
-            <p className="text-gray-500">The issues were created before links were saved here.</p>
-          )}
-        </section>
-      )}
-
-      {project.design && (
-        <PrototypePanel
-          project={project}
-          disabled={busy !== ""}
-          run={run}
-          onUpdate={setProject}
-        />
-      )}
-
-      {project.design && (
-        <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Design and architecture</h2>
-          <MarkdownView text={project.design} fileName={`${project.name} - Design`} />
-        </section>
-      )}
-
-      {project.srs && (
-        <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Requirements (SRS)</h2>
-          {project.status === "srs_ready" && draft === null && (
-            <div className="flex flex-wrap gap-3">
-              <button
-                onClick={() => setDraft(project.srs)}
-                disabled={busy !== ""}
-                className={buttonClass}
-              >
-                Edit SRS
-              </button>
-              <button onClick={handleApprove} disabled={busy !== ""} className={buttonClass}>
-                Approve SRS
-              </button>
-            </div>
-          )}
-
-          {project.status === "srs_ready" && draft === null && (
-            <div className="space-y-3 rounded-lg border border-gray-300 p-4">
-              <label className="block font-medium">
-                Something wrong or missing? Describe the change
-                <textarea
-                  rows={3}
-                  value={instructions}
-                  onChange={(e) => setInstructions(e.target.value)}
-                  placeholder="Example: Add a requirement for the owner to create trainer schedules"
-                  className="mt-2 w-full rounded-lg border border-gray-300 bg-transparent p-2 font-normal"
-                />
-              </label>
-              <button
-                onClick={handleRevise}
-                disabled={busy !== "" || !instructions.trim()}
-                className={buttonClass}
-              >
-                Update with AI
-              </button>
-            </div>
-          )}
-
-          {draft === null ? (
-            <MarkdownView text={project.srs} fileName={`${project.name} - SRS`} />
-          ) : (
-            <div className="space-y-3">
-              <textarea
-                aria-label="SRS text"
-                rows={30}
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 bg-transparent p-4 font-mono text-sm"
+            {questions.map((question, index) => (
+              <QuestionCard
+                key={index}
+                number={index + 1}
+                question={question}
+                answer={answers[index] ?? ""}
+                onAnswer={(answer) => setAnswers({ ...answers, [index]: answer })}
               />
-              <div className="flex gap-3">
-                <button
-                  onClick={() => handleSave(draft)}
-                  disabled={busy !== "" || !draft.trim()}
-                  className={buttonClass}
-                >
-                  Save
-                </button>
-                <button
-                  onClick={() => setDraft(null)}
-                  disabled={busy !== ""}
-                  className="rounded-lg border border-gray-300 px-4 py-2 hover:border-blue-500"
-                >
-                  Cancel
-                </button>
+            ))}
+
+            <div
+              className={`${card} sticky bottom-4 flex flex-wrap items-center justify-between gap-3 px-5 py-4 shadow-lg`}
+            >
+              <div>
+                <p className="font-semibold">
+                  {answered} of {questions.length} answered
+                </p>
+                <p className="text-sm text-muted">
+                  Empty answers are saved as &quot;Not decided yet&quot;.
+                </p>
               </div>
+              <button onClick={handleGenerate} disabled={busy !== ""} className={primaryButton}>
+                Generate SRS
+              </button>
             </div>
-          )}
-        </section>
-      )}
-    </main>
+          </section>
+        )}
+
+        {step === "questions" && project.status !== "questions" && (
+          <section className="mx-auto max-w-4xl space-y-5">
+            <h1 className={pageTitle}>Your answers</h1>
+            <dl className={`${card} divide-y divide-line px-5 sm:px-8`}>
+              {(project.answers ?? []).map((item, index) => (
+                <div key={index} className="py-5">
+                  <dt className="font-semibold">{item.question}</dt>
+                  <dd className="mt-1 text-muted">{item.answer}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
+
+        {step === "srs" && project.srs && (
+          <div
+            className={
+              project.status === "srs_ready" && draft === null
+                ? "grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_19rem]"
+                : "mx-auto max-w-5xl"
+            }
+          >
+            {draft === null ? (
+              <MarkdownView
+                title="Requirements (SRS)"
+                text={project.srs}
+                fileName={`${project.name} - SRS`}
+                actions={
+                  project.status === "srs_ready" && (
+                    <button
+                      onClick={() => setDraft(project.srs)}
+                      disabled={busy !== ""}
+                      className={secondaryButton}
+                    >
+                      <Icon name="edit" />
+                      Edit
+                    </button>
+                  )
+                }
+              />
+            ) : (
+              <section className="space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h1 className={pageTitle}>Edit the SRS</h1>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setDraft(null)}
+                      disabled={busy !== ""}
+                      className={secondaryButton}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={() => handleSave(draft)}
+                      disabled={busy !== "" || !draft.trim()}
+                      className={primaryButton}
+                    >
+                      Save
+                    </button>
+                  </div>
+                </div>
+                <textarea
+                  aria-label="SRS text"
+                  rows={30}
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  className={`${field} p-5 font-mono text-sm leading-relaxed`}
+                />
+              </section>
+            )}
+
+            {project.status === "srs_ready" && draft === null && (
+              <div className="space-y-4 xl:sticky xl:top-6">
+                <div className={`${card} p-5`}>
+                  {project.score !== null && (
+                    <>
+                      <p className="text-sm">Review score</p>
+                      <p className="mb-3 text-muted">
+                        <span className="font-heading text-4xl font-semibold text-ink">
+                          {project.score}
+                        </span>
+                        /10
+                      </p>
+                    </>
+                  )}
+                  <p className="mb-4 text-sm text-muted">
+                    Read the document, then approve it to start the design. You cannot edit it after
+                    that.
+                  </p>
+                  <button
+                    onClick={handleApprove}
+                    disabled={busy !== ""}
+                    className={`${primaryButton} w-full`}
+                  >
+                    Approve SRS
+                  </button>
+                </div>
+
+                <div className={`${card} space-y-3 p-5`}>
+                  <label className={`block ${cardTitle}`}>
+                    Something wrong or missing?
+                    <textarea
+                      rows={4}
+                      value={instructions}
+                      onChange={(e) => setInstructions(e.target.value)}
+                      placeholder="Example: Add a requirement for the owner to create trainer schedules"
+                      className={`${field} mt-3 font-sans text-sm font-normal`}
+                    />
+                  </label>
+                  <button
+                    onClick={handleRevise}
+                    disabled={busy !== "" || !instructions.trim()}
+                    className={`${secondaryButton} w-full`}
+                  >
+                    Update with AI
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {step === "design" && (
+          <div
+            className={
+              project.design && project.status === "design_ready"
+                ? "grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_19rem]"
+                : "mx-auto max-w-5xl space-y-5"
+            }
+          >
+            {project.design ? (
+              <MarkdownView
+                title="Design and architecture"
+                text={project.design}
+                fileName={`${project.name} - Design`}
+              />
+            ) : (
+              <div>
+                <h1 className={pageTitle}>Design and architecture</h1>
+                <p className="mt-1 text-muted">
+                  The SRS is approved. The AI can now plan how to build the system.
+                </p>
+              </div>
+            )}
+
+            {["approved", "design_ready"].includes(project.status) && (
+              <div className="space-y-4 xl:sticky xl:top-6">
+                {project.design && (
+                  <div className={`${card} p-5`}>
+                    <h2 className={cardTitle}>The design is ready</h2>
+                    <p className="mt-1 mb-4 text-sm text-muted">
+                      Next, make a prototype to show the client.
+                    </p>
+                    <button
+                      onClick={() => setSelected("prototype")}
+                      className={`${primaryButton} w-full`}
+                    >
+                      Go to prototype
+                    </button>
+                  </div>
+                )}
+
+                <div className={`${card} space-y-3 p-5`}>
+                  <label className={`block ${cardTitle}`}>
+                    {project.design ? "Change the design" : "Preferences for the design (optional)"}
+                    <textarea
+                      rows={4}
+                      value={designNotes}
+                      onChange={(e) => setDesignNotes(e.target.value)}
+                      placeholder="Example: The team knows React and Node.js. Keep hosting costs low"
+                      className={`${field} mt-3 font-sans text-sm font-normal`}
+                    />
+                  </label>
+                  <button
+                    onClick={handleDesign}
+                    disabled={busy !== "" || (project.design !== null && !designNotes.trim())}
+                    className={project.design ? `${secondaryButton} w-full` : primaryButton}
+                  >
+                    {project.design ? "Update design" : "Generate design"}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Hidden instead of removed, so notes and the open prototype screen are kept */}
+        {project.design && (
+          <div hidden={step !== "prototype"}>
+            <PrototypePanel
+              project={project}
+              disabled={busy !== ""}
+              run={run}
+              onUpdate={setProject}
+            />
+          </div>
+        )}
+
+        {step === "issues" && (
+          <IssuesPanel
+            project={project}
+            busy={busy !== ""}
+            repoInput={repoInput}
+            onRepoChange={setRepoInput}
+            onSaveRepo={handleSaveRepo}
+            onCreateIssues={handleCreateIssues}
+          />
+        )}
+      </main>
+    </div>
   );
 }
