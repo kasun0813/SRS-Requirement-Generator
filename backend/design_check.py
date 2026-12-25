@@ -15,12 +15,12 @@ ACTION = re.compile(
 )
 
 
-def _key(name) -> str:
+def name_key(name) -> str:
     """The name in a form that ignores case, spaces and punctuation."""
     return re.sub(r"\W+", "", str(name).lower())
 
 
-def _screen_names(design: str) -> list[str]:
+def screen_names(design: str) -> list[str]:
     """The first column of the screens table."""
     names, inside = [], False
     for line in design.splitlines():
@@ -34,7 +34,7 @@ def _screen_names(design: str) -> list[str]:
     return names
 
 
-def _navigation(design: str) -> tuple[dict[str, str], list[tuple[str, str]]]:
+def navigation(design: str) -> tuple[dict[str, str], list[tuple[str, str]]]:
     """The steps of the navigation flowchart by id, and the arrows between them."""
     match = re.search(
         r"^#+[^\n]*navigation[^\n]*\n(?:(?!^#).)*?```mermaid\s*\n\s*(?:flowchart|graph)\b[^\n]*\n(.*?)```",
@@ -68,8 +68,8 @@ def _navigation(design: str) -> tuple[dict[str, str], list[tuple[str, str]]]:
 
 def design_names(design: str) -> list[str]:
     """Every screen and navigation step that the design document names."""
-    names = _screen_names(design) + list(_navigation(design)[0].values())
-    return list({_key(name): name for name in reversed(names) if _key(name)}.values())[::-1]
+    names = screen_names(design) + list(navigation(design)[0].values())
+    return list({name_key(name): name for name in reversed(names) if name_key(name)}.values())[::-1]
 
 
 def requirement_ids(srs: str) -> list[str]:
@@ -78,7 +78,7 @@ def requirement_ids(srs: str) -> list[str]:
 
 def _listed(screen: dict, key: str) -> set[str]:
     value = screen.get(key)
-    return {_key(item) for item in value} if isinstance(value, list) else set()
+    return {name_key(item) for item in value} if isinstance(value, list) else set()
 
 
 def coverage(srs: str, design: str, screens: list[dict]) -> dict:
@@ -88,16 +88,16 @@ def coverage(srs: str, design: str, screens: list[dict]) -> dict:
     met = set().union(*(_listed(s, "requirements") for s in screens))
     return {
         "design_total": len(names),
-        "design_missing": [name for name in names if _key(name) not in shown],
+        "design_missing": [name for name in names if name_key(name) not in shown],
         "requirement_total": len(ids),
-        "requirement_missing": [i for i in ids if _key(i) not in met],
+        "requirement_missing": [i for i in ids if name_key(i) not in met],
     }
 
 
 def add_design_links(design: str, screens: list[dict]) -> None:
     """Give the screens every link that the navigation flowchart has."""
-    steps, arrows = _navigation(design)
-    showing = {i: [s for s in screens if _key(name) in _listed(s, "covers")] for i, name in steps.items()}
+    steps, arrows = navigation(design)
+    showing = {i: [s for s in screens if name_key(name) in _listed(s, "covers")] for i, name in steps.items()}
     for source, target in arrows:
         pairs = [
             (a, b) for a in showing.get(source, []) for b in showing.get(target, []) if a is not b
@@ -124,7 +124,7 @@ def _buttons(block: dict) -> list[dict]:
 def item_named(content: dict | None, title) -> dict | None:
     """The sample item with this title. "2 x Chicken Kottu" is the item "Chicken Kottu"."""
     items = [item for c in (content or {}).get("collections", []) for item in c["items"]]
-    found = [item for item in items if _key(item["name"]) and _key(title).endswith(_key(item["name"]))]
+    found = [item for item in items if name_key(item["name"]) and name_key(title).endswith(name_key(item["name"]))]
     return max(found, key=lambda item: len(str(item["name"])), default=None)
 
 
@@ -139,10 +139,10 @@ def _texts(value) -> str:
 
 def _missing_items(prototype: dict, screen: dict) -> list[str]:
     """The items that a list screen should show but does not."""
-    text = _key(_texts(screen.get("blocks") or []))
+    text = name_key(_texts(screen.get("blocks") or []))
     problems = []
     for collection in (prototype.get("content") or {}).get("collections", []):
-        names = [item["name"] for item in collection["items"] if _key(item["name"]) not in text]
+        names = [item["name"] for item in collection["items"] if name_key(item["name"]) not in text]
         if screen["id"] in collection["shown_on"] and names:
             problems.append(f'Keep the items that are there, and also show: {", ".join(map(str, names))}.')
     return problems
