@@ -13,6 +13,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import Icon from "@/components/Icon";
 import { ErrorNotice } from "@/components/Notice";
+import ScrollTopButton from "@/components/ScrollTopButton";
 import { card, pageTitle, secondaryButton } from "@/lib/ui";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
@@ -226,7 +227,7 @@ export default function MarkdownView({ title, text, fileName, actions }: Props) 
               <Icon name="down" size={14} />
             </button>
             {menuOpen && (
-              <div className="absolute right-0 z-10 mt-1 w-44 overflow-hidden rounded-lg border border-line bg-raised py-1 shadow-lg max-sm:right-auto max-sm:left-0">
+              <div className="absolute right-0 z-10 mt-1 animate-rise w-44 overflow-hidden rounded-lg border border-line bg-raised py-1 shadow-lg max-sm:right-auto max-sm:left-0">
                 <button
                   onClick={() => run("Creating PDF...", downloadPdf)}
                   className={menuItemClass}
@@ -256,6 +257,7 @@ export default function MarkdownView({ title, text, fileName, actions }: Props) 
           {text}
         </ReactMarkdown>
       </article>
+      <ScrollTopButton />
     </div>
   );
 }

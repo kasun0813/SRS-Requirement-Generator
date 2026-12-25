@@ -42,7 +42,7 @@ export default function NewProject() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+    <main className="mx-auto w-full max-w-6xl animate-rise px-4 py-8 sm:px-6 sm:py-10">
       <Link href="/" className="inline-flex items-center gap-1 text-sm hover:underline">
         <Icon name="back" />
         All projects

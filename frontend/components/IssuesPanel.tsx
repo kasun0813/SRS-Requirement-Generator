@@ -22,7 +22,7 @@ export default function IssuesPanel({
   const { issues, github_repo: repo, status } = project;
 
   return (
-    <section className="mx-auto max-w-4xl space-y-5">
+    <section className="mx-auto max-w-4xl animate-rise space-y-5">
       <h1 className={pageTitle}>GitHub issues</h1>
 
       {issues.length === 0 && status === "design_ready" && (
@@ -69,7 +69,7 @@ export default function IssuesPanel({
                 href={issue.url}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-raised"
+                className="flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-raised"
               >
                 {issue.title}
                 <Icon name="external" />

@@ -7,11 +7,18 @@ type Props = {
   question: Question;
   answer: string;
   onAnswer: (answer: string) => void;
+  onPick: (answer: string) => void; // A suggestion was clicked
 };
 
-export default function QuestionCard({ number, question, answer, onAnswer }: Props) {
+export default function QuestionCard({ number, question, answer, onAnswer, onPick }: Props) {
   return (
-    <div className={`${card} p-5 sm:p-6`}>
+    <div
+      id={`question-${number}`}
+      style={{ animationDelay: `${number * 70}ms` }}
+      className={`${card} animate-rise p-5 transition-colors duration-300 sm:p-6 ${
+        answer.trim() ? "border-brand-line" : ""
+      }`}
+    >
       <h2 className={cardTitle}>
         {number}. {question.question}
       </h2>
@@ -23,9 +30,9 @@ export default function QuestionCard({ number, question, answer, onAnswer }: Pro
           return (
             <button
               key={suggestion}
-              onClick={() => onAnswer(suggestion)}
+              onClick={() => onPick(suggestion)}
               aria-pressed={chosen}
-              className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-left text-sm ${
+              className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-left text-sm transition duration-200 active:scale-95 ${
                 chosen
                   ? "border-brand bg-brand font-semibold text-white"
                   : "border-line bg-raised hover:border-muted"

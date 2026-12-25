@@ -80,7 +80,7 @@ export default function PrototypePanel({ project, disabled, run, onUpdate }: Pro
   }
 
   return (
-    <section className="space-y-5">
+    <section className="animate-rise space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className={pageTitle}>Prototype</h1>
         <div className="flex flex-wrap gap-2">
@@ -122,7 +122,7 @@ export default function PrototypePanel({ project, disabled, run, onUpdate }: Pro
             src={url}
             title={`${project.name} prototype`}
             sandbox="allow-scripts allow-popups"
-            className="h-[78vh] w-full rounded-xl border border-line bg-white"
+            className="h-[78vh] w-full rounded-2xl border border-line bg-white shadow-card"
           />
         ) : (
           <div className={`${card} px-6 py-14 text-center`}>

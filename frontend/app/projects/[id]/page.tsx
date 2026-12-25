@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Icon from "@/components/Icon";
 import IssuesPanel from "@/components/IssuesPanel";
 import MarkdownView from "@/components/MarkdownView";
 import { BusyNotice, ErrorNotice } from "@/components/Notice";
 import PrototypePanel from "@/components/PrototypePanel";
 import QuestionCard from "@/components/QuestionCard";
+import ScoreRing from "@/components/ScoreRing";
 import StepNav from "@/components/StepNav";
 import {
   ApiError,
@@ -22,6 +23,7 @@ import {
   saveRepo,
   saveSrs,
 } from "@/lib/api";
+import { scrollToElement } from "@/lib/scroll";
 import { currentStep, formatDate, isOpen, type StepId } from "@/lib/steps";
 import type { Project } from "@/lib/types";
 import { card, cardTitle, field, pageTitle, primaryButton, secondaryButton } from "@/lib/ui";
@@ -37,6 +39,7 @@ export default function ProjectPage() {
   const [selected, setSelected] = useState<StepId | null>(null); // null = the current step
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const mainRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     getProject(id)
@@ -44,10 +47,25 @@ export default function ProjectPage() {
       .catch(() => setError("Could not load the project."));
   }, [id]);
 
+  // Open a step (null = the current step) and scroll up to its start
+  function openStep(next: StepId | null) {
+    setSelected(next);
+    scrollToElement(mainRef.current);
+  }
+
+  // Pick a suggested answer, then move on to the next question without an answer
+  function pickAnswer(index: number, answer: string) {
+    const updated = { ...answers, [index]: answer };
+    setAnswers(updated);
+    const next = (project?.questions ?? []).findIndex((_, i) => i > index && !updated[i]?.trim());
+    if (next !== -1) scrollToElement(document.getElementById(`question-${next + 1}`), "center");
+  }
+
   // Show a busy message while an API call runs, and an error if it fails
   async function run(message: string, action: () => Promise<void>) {
     setBusy(message);
     setError("");
+    scrollToElement(mainRef.current); // The messages are at the top
     try {
       await action();
     } catch (err) {
@@ -56,6 +74,7 @@ export default function ProjectPage() {
           ? err.message
           : "Something went wrong. Check the backend terminal and try again.",
       );
+      scrollToElement(mainRef.current);
     } finally {
       setBusy("");
     }
@@ -64,7 +83,7 @@ export default function ProjectPage() {
   function handleAnalyze() {
     run("Analyzing the transcript...", async () => {
       setProject(await analyzeProject(id));
-      setSelected(null);
+      openStep(null);
     });
   }
 
@@ -75,7 +94,7 @@ export default function ProjectPage() {
     }));
     run("Writing and reviewing the SRS. This can take a few minutes...", async () => {
       setProject(await generateSrs(id, payload));
-      setSelected(null);
+      openStep(null);
     });
   }
 
@@ -97,7 +116,7 @@ export default function ProjectPage() {
     if (!window.confirm("Approve this SRS? You cannot edit it after this.")) return;
     run("Approving...", async () => {
       setProject(await approveSrs(id));
-      setSelected(null);
+      openStep(null);
     });
   }
 
@@ -143,7 +162,7 @@ export default function ProjectPage() {
   return (
     <div className="flex flex-1 flex-col lg:flex-row">
       <aside className="border-b border-line bg-card px-4 pt-4 pb-2 lg:w-64 lg:shrink-0 lg:border-r lg:border-b-0 lg:py-6">
-        <div className="lg:sticky lg:top-6">
+        <div className="lg:sticky lg:top-21">
           <Link href="/" className="inline-flex items-center gap-1 text-sm hover:underline">
             <Icon name="back" />
             All projects
@@ -155,16 +174,19 @@ export default function ProjectPage() {
             Created {formatDate(project.created_at)}
             {project.score !== null && ` · Score: ${project.score}/10`}
           </p>
-          <StepNav project={project} active={step} onSelect={setSelected} />
+          <StepNav project={project} active={step} onSelect={openStep} />
         </div>
       </aside>
 
-      <main className="min-w-0 flex-1 space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      <main
+        ref={mainRef}
+        className="min-w-0 flex-1 scroll-mt-15 space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+      >
         {busy && <BusyNotice message={busy} />}
         {error && <ErrorNotice message={error} />}
 
         {step === "transcript" && (
-          <section className="mx-auto max-w-4xl space-y-5">
+          <section className="mx-auto max-w-4xl animate-rise space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h1 className={pageTitle}>Transcript</h1>
               {project.status === "draft" && (
@@ -180,7 +202,7 @@ export default function ProjectPage() {
         )}
 
         {step === "questions" && project.status === "questions" && (
-          <section className="mx-auto max-w-4xl space-y-5">
+          <section className="mx-auto max-w-4xl animate-rise space-y-5">
             <div>
               <h1 className={pageTitle}>Clarification questions</h1>
               <p className="mt-1 text-muted">
@@ -194,12 +216,13 @@ export default function ProjectPage() {
                 number={index + 1}
                 question={question}
                 answer={answers[index] ?? ""}
+                onPick={(answer) => pickAnswer(index, answer)}
                 onAnswer={(answer) => setAnswers({ ...answers, [index]: answer })}
               />
             ))}
 
             <div
-              className={`${card} sticky bottom-4 flex flex-wrap items-center justify-between gap-3 px-5 py-4 shadow-lg`}
+              className={`${card} sticky bottom-4 flex flex-wrap items-center justify-between gap-3 px-5 py-4`}
             >
               <div>
                 <p className="font-semibold">
@@ -217,7 +240,7 @@ export default function ProjectPage() {
         )}
 
         {step === "questions" && project.status !== "questions" && (
-          <section className="mx-auto max-w-4xl space-y-5">
+          <section className="mx-auto max-w-4xl animate-rise space-y-5">
             <h1 className={pageTitle}>Your answers</h1>
             <dl className={`${card} divide-y divide-line px-5 sm:px-8`}>
               {(project.answers ?? []).map((item, index) => (
@@ -234,8 +257,8 @@ export default function ProjectPage() {
           <div
             className={
               project.status === "srs_ready" && draft === null
-                ? "grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_19rem]"
-                : "mx-auto max-w-5xl"
+                ? "grid animate-rise grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_19rem]"
+                : "mx-auto max-w-5xl animate-rise"
             }
           >
             {draft === null ? (
@@ -288,18 +311,13 @@ export default function ProjectPage() {
             )}
 
             {project.status === "srs_ready" && draft === null && (
-              <div className="space-y-4 xl:sticky xl:top-6">
+              <div className="space-y-4 xl:sticky xl:top-21">
                 <div className={`${card} p-5`}>
                   {project.score !== null && (
-                    <>
-                      <p className="text-sm">Review score</p>
-                      <p className="mb-3 text-muted">
-                        <span className="font-heading text-4xl font-semibold text-ink">
-                          {project.score}
-                        </span>
-                        /10
-                      </p>
-                    </>
+                    <div className="mb-4 flex items-center gap-4">
+                      <ScoreRing score={project.score} />
+                      <h2 className={cardTitle}>Review score</h2>
+                    </div>
                   )}
                   <p className="mb-4 text-sm text-muted">
                     Read the document, then approve it to start the design. You cannot edit it after
@@ -342,8 +360,8 @@ export default function ProjectPage() {
           <div
             className={
               project.design && project.status === "design_ready"
-                ? "grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_19rem]"
-                : "mx-auto max-w-5xl space-y-5"
+                ? "grid animate-rise grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_19rem]"
+                : "mx-auto max-w-5xl animate-rise space-y-5"
             }
           >
             {project.design ? (
@@ -362,7 +380,7 @@ export default function ProjectPage() {
             )}
 
             {["approved", "design_ready"].includes(project.status) && (
-              <div className="space-y-4 xl:sticky xl:top-6">
+              <div className="space-y-4 xl:sticky xl:top-21">
                 {project.design && (
                   <div className={`${card} p-5`}>
                     <h2 className={cardTitle}>The design is ready</h2>
@@ -370,7 +388,7 @@ export default function ProjectPage() {
                       Next, make a prototype to show the client.
                     </p>
                     <button
-                      onClick={() => setSelected("prototype")}
+                      onClick={() => openStep("prototype")}
                       className={`${primaryButton} w-full`}
                     >
                       Go to prototype

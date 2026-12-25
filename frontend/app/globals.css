@@ -23,6 +23,9 @@
   --danger-soft: #fef1f0;
   --bar-top: #ffffff;
   --bar-bottom: #f7f7fa;
+  --glow: rgb(91 33 182 / 0.07);
+  --card-shadow: 0 1px 2px rgb(24 26 32 / 0.05), 0 12px 32px -18px rgb(24 26 32 / 0.2);
+  --brand-shadow: 0 8px 20px -8px rgb(91 33 182 / 0.5);
 }
 
 /* Dark colors */
@@ -45,6 +48,9 @@
   --danger-soft: #331a1c;
   --bar-top: #303239;
   --bar-bottom: #16191f;
+  --glow: rgb(109 50 204 / 0.2);
+  --card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 18px 40px -24px rgb(0 0 0 / 0.8);
+  --brand-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 8px 24px -8px rgb(109 50 204 / 0.7);
 }
 
 @theme inline {
@@ -63,14 +69,33 @@
   --color-badge: var(--badge);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
+  --shadow-card: var(--card-shadow);
+  --shadow-brand: var(--brand-shadow);
+  --animate-rise: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   --font-sans: var(--font-instrument), Arial, sans-serif;
   --font-heading: var(--font-outfit), Arial, sans-serif;
   --font-code: var(--font-space-mono), monospace;
 }
 
 @layer base {
+  /* Thin scrollbars that match the colors, for tables and text boxes */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+
+  /* No scrollbar for the page. The wheel, touch and keyboard still scroll it. */
+  html {
+    scrollbar-width: none;
+  }
+
+  html::-webkit-scrollbar {
+    display: none;
+  }
+
   body {
-    background: var(--page);
+    background: radial-gradient(70rem 32rem at 65% -14rem, var(--glow), transparent) no-repeat
+      var(--page);
     color: var(--ink);
     font-family: var(--font-instrument), Arial, sans-serif;
   }
@@ -149,4 +174,68 @@
 .doc code::before,
 .doc code::after {
   content: none;
+}
+
+/* Motion */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes fill-ring {
+  from {
+    stroke-dasharray: 0 10;
+  }
+}
+
+@keyframes slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(350%);
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.ring-fill {
+  animation: fill-ring 1.1s 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+/* The moving line on the "AI is working" box */
+.working-line {
+  animation: slide 1.8s ease-in-out infinite;
+}
+
+/* A thin line under the header that shows how far down the page you are */
+.scroll-line {
+  display: none;
+}
+
+@supports (animation-timeline: scroll()) {
+  .scroll-line {
+    display: block;
+    transform-origin: left;
+    animation: grow linear both;
+    animation-timeline: scroll(root);
+  }
+}
+
+/* Respect people who turn animations off in their computer settings */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

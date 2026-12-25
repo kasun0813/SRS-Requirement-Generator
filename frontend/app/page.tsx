@@ -10,14 +10,17 @@ import { card, cardTitle, pageTitle, primaryLink } from "@/lib/ui";
 const rowGrid =
   "md:grid md:grid-cols-[minmax(0,1.1fr)_minmax(0,2.4fr)_4.5rem] md:items-center md:gap-6";
 
-function ProjectRow({ project }: { project: ProjectSummary }) {
+function ProjectRow({ project, index }: { project: ProjectSummary; index: number }) {
   const { done, action, next } = getProgress(project.status);
 
   return (
-    <li className="border-t border-line first:border-t-0">
+    <li
+      style={{ animationDelay: `${Math.min(index, 10) * 60}ms` }}
+      className="animate-rise border-t border-line first:border-t-0"
+    >
       <Link
         href={`/projects/${project.id}`}
-        className={`relative block space-y-3 px-5 py-5 hover:bg-raised md:space-y-0 ${rowGrid}`}
+        className={`relative block space-y-3 px-5 py-5 transition-colors duration-200 hover:bg-raised md:space-y-0 ${rowGrid}`}
       >
         <div className="pr-16 md:pr-0">
           <p className="font-semibold wrap-break-word">{project.name}</p>
@@ -26,20 +29,20 @@ function ProjectRow({ project }: { project: ProjectSummary }) {
 
         <div>
           <div aria-hidden="true" className="grid grid-cols-5 gap-1.5">
-            {DASHBOARD_STEPS.map((step, index) => (
+            {DASHBOARD_STEPS.map((step, column) => (
               <div
                 key={step}
                 className={`grid h-2 place-items-center overflow-hidden rounded-md text-sm md:h-9 ${
-                  index < done
+                  column < done
                     ? "bg-badge"
-                    : index === done
-                      ? "bg-brand font-semibold text-white"
+                    : column === done
+                      ? "bg-brand font-semibold text-white shadow-brand"
                       : "border border-dashed border-line"
                 }`}
               >
                 <span className="hidden md:block">
-                  {index < done && <Icon name="check" />}
-                  {index === done && action}
+                  {column < done && <Icon name="check" />}
+                  {column === done && action}
                 </span>
               </div>
             ))}
@@ -79,8 +82,8 @@ function ProjectList({ projects }: { projects: ProjectSummary[] }) {
         <span className="text-right">Score</span>
       </div>
       <ul>
-        {projects.map((project) => (
-          <ProjectRow key={project.id} project={project} />
+        {projects.map((project, index) => (
+          <ProjectRow key={project.id} index={index} project={project} />
         ))}
       </ul>
     </div>
