@@ -1,9 +1,10 @@
 "use client";
- 
+
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import MarkdownView from "@/components/MarkdownView";
+import PrototypePanel from "@/components/PrototypePanel";
 import {
   ApiError,
   analyzeProject,
@@ -17,10 +18,10 @@ import {
   saveSrs,
 } from "@/lib/api";
 import type { Project } from "@/lib/types";
- 
+
 const buttonClass =
   "rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:opacity-50";
- 
+
 export default function ProjectPage() {
   const { id } = useParams<{ id: string }>();
   const [project, setProject] = useState<Project | null>(null);
@@ -31,13 +32,13 @@ export default function ProjectPage() {
   const [designNotes, setDesignNotes] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
- 
+
   useEffect(() => {
     getProject(id)
       .then(setProject)
       .catch(() => setError("Could not load the project."));
   }, [id]);
- 
+
   // Show a busy message while an API call runs, and an error if it fails
   async function run(message: string, action: () => Promise<void>) {
     setBusy(message);
@@ -54,13 +55,13 @@ export default function ProjectPage() {
       setBusy("");
     }
   }
- 
+
   function handleAnalyze() {
     run("Analyzing the transcript...", async () => {
       setProject(await analyzeProject(id));
     });
   }
- 
+
   function handleGenerate() {
     const payload = (project?.questions ?? []).map((q, index) => ({
       question: q.question,
@@ -70,42 +71,42 @@ export default function ProjectPage() {
       setProject(await generateSrs(id, payload));
     });
   }
- 
+
   function handleSave(text: string) {
     run("Saving...", async () => {
       setProject(await saveSrs(id, text));
       setDraft(null);
     });
   }
- 
+
   function handleRevise() {
     run("Updating the SRS with your changes...", async () => {
       setProject(await reviseSrs(id, instructions));
       setInstructions("");
     });
   }
- 
+
   function handleApprove() {
     if (!window.confirm("Approve this SRS? You cannot edit it after this.")) return;
     run("Approving...", async () => {
       setProject(await approveSrs(id));
     });
   }
- 
+
   function handleDesign() {
     run("Designing the system. This can take a few minutes...", async () => {
       setProject(await generateDesign(id, designNotes));
       setDesignNotes("");
     });
   }
- 
+
   function handleSaveRepo(repo: string) {
     run("Checking the repo on GitHub...", async () => {
       setProject(await saveRepo(id, repo));
       setRepoInput(null);
     });
   }
- 
+
   function handleCreateIssues() {
     if (!window.confirm(`Create real GitHub issues in ${project?.github_repo}?`)) return;
     run("Writing and creating GitHub issues. This can take a few minutes...", async () => {
@@ -118,17 +119,17 @@ export default function ProjectPage() {
       }
     });
   }
- 
+
   if (!project) {
     return <main className="mx-auto w-full max-w-4xl p-8">{error || "Loading..."}</main>;
   }
- 
+
   return (
     <main className="mx-auto w-full max-w-4xl space-y-6 p-8">
       <Link href="/" className="text-sm text-blue-600 hover:underline">
         Back to projects
       </Link>
- 
+
       <div>
         <h1 className="text-2xl font-bold">{project.name}</h1>
         <p className="text-gray-500">
@@ -136,10 +137,10 @@ export default function ProjectPage() {
           {project.score !== null && ` · Score: ${project.score}/10`}
         </p>
       </div>
- 
+
       {busy && <p className="rounded-lg border border-blue-500 p-3">{busy}</p>}
       {error && <p className="text-red-500">{error}</p>}
- 
+
       {project.status === "draft" && (
         <section className="space-y-4">
           <p className="whitespace-pre-wrap rounded-lg border border-gray-300 p-4">
@@ -150,16 +151,16 @@ export default function ProjectPage() {
           </button>
         </section>
       )}
- 
+
       {project.status === "questions" && (
         <section className="space-y-4">
           <h2 className="text-xl font-semibold">Clarification questions</h2>
- 
+
           {(project.questions ?? []).map((q, index) => (
             <div key={index} className="space-y-3 rounded-lg border border-gray-300 p-4">
               <p className="font-medium">{q.question}</p>
               <p className="text-sm text-gray-500">{q.why_it_matters}</p>
- 
+
               <div className="flex flex-wrap gap-2">
                 {q.suggested_answers.map((suggestion) => (
                   <button
@@ -175,7 +176,7 @@ export default function ProjectPage() {
                   </button>
                 ))}
               </div>
- 
+
               <input
                 aria-label={`Answer for: ${q.question}`}
                 placeholder="Pick a suggestion or type your own answer"
@@ -185,13 +186,13 @@ export default function ProjectPage() {
               />
             </div>
           ))}
- 
+
           <button onClick={handleGenerate} disabled={busy !== ""} className={buttonClass}>
             Generate SRS
           </button>
         </section>
       )}
- 
+
       {["approved", "design_ready"].includes(project.status) && (
         <section className="space-y-3 rounded-lg border border-gray-300 p-4">
           <label className="block font-medium">
@@ -213,11 +214,11 @@ export default function ProjectPage() {
           </button>
         </section>
       )}
- 
+
       {["design_ready", "issues_created"].includes(project.status) && (
         <section className="space-y-4 rounded-lg border border-gray-300 p-4">
           <h2 className="text-xl font-semibold">GitHub issues</h2>
- 
+
           {project.issues.length === 0 && project.status === "design_ready" && (
             <div className="space-y-3">
               <label className="block font-medium">
@@ -238,7 +239,7 @@ export default function ProjectPage() {
               </button>
             </div>
           )}
- 
+
           {project.github_repo && project.status === "design_ready" && (
             <div className="space-y-3">
               <p>
@@ -253,7 +254,7 @@ export default function ProjectPage() {
               </button>
             </div>
           )}
- 
+
           {project.issues.length > 0 && (
             <ul className="list-disc space-y-1 pl-5">
               {project.issues.map((issue) => (
@@ -270,20 +271,29 @@ export default function ProjectPage() {
               ))}
             </ul>
           )}
- 
+
           {project.status === "issues_created" && project.issues.length === 0 && (
             <p className="text-gray-500">The issues were created before links were saved here.</p>
           )}
         </section>
       )}
- 
+
+      {project.design && (
+        <PrototypePanel
+          project={project}
+          disabled={busy !== ""}
+          run={run}
+          onUpdate={setProject}
+        />
+      )}
+
       {project.design && (
         <section className="space-y-4">
           <h2 className="text-xl font-semibold">Design and architecture</h2>
           <MarkdownView text={project.design} fileName={`${project.name} - Design`} />
         </section>
       )}
- 
+
       {project.srs && (
         <section className="space-y-4">
           <h2 className="text-xl font-semibold">Requirements (SRS)</h2>
@@ -301,7 +311,7 @@ export default function ProjectPage() {
               </button>
             </div>
           )}
- 
+
           {project.status === "srs_ready" && draft === null && (
             <div className="space-y-3 rounded-lg border border-gray-300 p-4">
               <label className="block font-medium">
@@ -323,7 +333,7 @@ export default function ProjectPage() {
               </button>
             </div>
           )}
- 
+
           {draft === null ? (
             <MarkdownView text={project.srs} fileName={`${project.name} - SRS`} />
           ) : (
@@ -358,4 +368,3 @@ export default function ProjectPage() {
     </main>
   );
 }
- 
